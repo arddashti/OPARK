@@ -6776,6 +6776,11 @@
             "name": "opark_BI_ID",
             "dataType": "int64",
             "sourceColumn": "opark_BI_ID"
+          },
+          {
+            "name": "recency_category",
+            "dataType": "string",
+            "sourceColumn": "recency_category"
           }
         ],
         "partitions": [
@@ -6787,9 +6792,10 @@
               "expression": [
                 "let",
                 "    Source = #\"SQL/192 168 26 26;OPARK_BI\",",
-                "    analyze_Customer_Activity_Summary = Source{[Schema=\"analyze\",Item=\"Customer_Activity_Summary\"]}[Data]",
+                "    analyze_Customer_Activity_Summary = Source{[Schema=\"analyze\",Item=\"Customer_Activity_Summary\"]}[Data],",
+                "    #\"Replaced Value\" = Table.ReplaceValue(analyze_Customer_Activity_Summary,\"ي\",\"ی\",Replacer.ReplaceText,{\"recency_category\"})",
                 "in",
-                "    analyze_Customer_Activity_Summary"
+                "    #\"Replaced Value\""
               ]
             }
           }
