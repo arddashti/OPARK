@@ -3,6 +3,7 @@
   "compatibilityLevel": 1500,
   "model": {
     "culture": "en-US",
+    "discourageImplicitMeasures": true,
     "dataSources": [
       {
         "type": "structured",
@@ -7397,8 +7398,9 @@
           },
           {
             "name": "Number",
-            "dataType": "string",
-            "sourceColumn": "Number"
+            "dataType": "int64",
+            "sourceColumn": "Number",
+            "formatString": "#,#"
           },
           {
             "name": "PartRef",
@@ -7435,7 +7437,7 @@
                 "    #\"Changed Type\" = Table.TransformColumnTypes(rah_sales,{{\"Date\", type date}}),",
                 "    #\"Replaced Value\" = Table.ReplaceValue(#\"Changed Type\",\"ي\",\"ی\",Replacer.ReplaceText,{\"Product_name\", \"Unit_name\", \"SalesArea_name\", \"category\"}),",
                 "    #\"Replaced Value1\" = Table.ReplaceValue(#\"Replaced Value\",\"ي\",\"ی\",Replacer.ReplaceText,{\"profit_loss\"}),",
-                "    #\"Changed Type1\" = Table.TransformColumnTypes(#\"Replaced Value1\",{{\"id\", Int64.Type}})",
+                "    #\"Changed Type1\" = Table.TransformColumnTypes(#\"Replaced Value1\",{{\"id\", Int64.Type}, {\"Number\", Int64.Type}})",
                 "in",
                 "    #\"Changed Type1\""
               ]
@@ -7507,6 +7509,361 @@
             "name": "072_profit_before_tax_to_sales",
             "description": "نسبت سود خالص قبل از کسر مالیات به فروش",
             "expression": " DIVIDE('rah cost_center_expense_details'[066_net_profit_per_cost_center],'rah sales'[051_total_income])*100"
+          },
+          {
+            "name": "083_avreage_price",
+            "description": "متوسط قیمت فروش در صفحه جزئیات فروش ",
+            "expression": " CALCULATE(SUM('rah sales'[NetPrice])/SUM('rah sales'[Quantity]))",
+            "formatString": "#,#"
+          },
+          {
+            "name": "0084_Operating Revenue YTD",
+            "description": "درآمد تجمعی عملیاتی",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "VAR _CurrentMonth =",
+              "    MAX ( 'bi DimDate'[jmonthN] )",
+              "",
+              "VAR _OperatingRevenue =",
+              "    CALCULATE (",
+              "        'rah sales'[051_total_income],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] <= _CurrentMonth",
+              "        )",
+              "    )",
+              "",
+              "VAR _OtherIncome =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[069_other_non_operating_income_and_expenses],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] <= _CurrentMonth",
+              "        )",
+              "    )",
+              "",
+              "VAR _Type =",
+              "    SELECTEDVALUE (",
+              "        'BreakEven Type'[BreakEven Type],",
+              "        \"سربه‌سر عملیاتی\"          -- مقدار پیش‌فرض",
+              "    )",
+              "",
+              "RETURN",
+              "    SWITCH (",
+              "        _Type,",
+              "        \"سربه‌سر عملیاتی\", _OperatingRevenue,",
+              "        \"سربه‌سر کل\",       _OperatingRevenue + _OtherIncome,",
+              "        _OperatingRevenue",
+              "    )"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "0085_Operating Cost YTD",
+            "description": "هزینه تجمعی عملیاتی",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "VAR _CurrentMonth =",
+              "    MAX ( 'bi DimDate'[jmonthN] )",
+              "",
+              "VAR _OperatingCost =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[050_total_cost_price],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] <= _CurrentMonth",
+              "        )",
+              "    )",
+              "",
+              "VAR _AdminCost =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[062_total_admin_and_overhead_cost],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] <= _CurrentMonth",
+              "        )",
+              "    )",
+              "",
+              "VAR _Type =",
+              "    SELECTEDVALUE (",
+              "        'BreakEven Type'[BreakEven Type],",
+              "        \"سربه‌سر عملیاتی\"",
+              "    )",
+              "",
+              "RETURN",
+              "    SWITCH (",
+              "        _Type,",
+              "        \"سربه‌سر عملیاتی\", _OperatingCost,",
+              "        \"سربه‌سر کل\",       _OperatingCost + _AdminCost,",
+              "        _OperatingCost",
+              "    )"
+            ],
+            "formatString": "#.0"
+          },
+          {
+            "name": "0086_Operating BreakEven Gap",
+            "description": "فاصله تا سربه‌س ( سود عملیاتی تجمعی)",
+            "expression": [
+              "",
+              "    [0084_Operating Revenue YTD]",
+              "        - [0085_Operating Cost YTD]"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "0087_Operating BreakEven Month",
+            "description": "پیدا کردن ماه سربه‌سر",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "VAR _BreakEvenMonthNo =",
+              "    MINX (",
+              "        FILTER (",
+              "            GENERATESERIES ( 1, 12, 1 ),",
+              "            VAR _Month = [Value]",
+              "            VAR _Gap =",
+              "                CALCULATE (",
+              "                    [0086_Operating BreakEven Gap],",
+              "                    FILTER (",
+              "                        ALL ( 'bi DimDate' ),",
+              "                        'bi DimDate'[jyear] = _Year",
+              "                            && 'bi DimDate'[jmonthN] = _Month",
+              "                    )",
+              "                )",
+              "            RETURN",
+              "                _Gap >= 0",
+              "        ),",
+              "        [Value]",
+              "    )",
+              "RETURN",
+              "    IF (",
+              "        ISBLANK ( _BreakEvenMonthNo ),",
+              "        \"عدم دستیابی به سربه‌سر\",",
+              "        CALCULATE (",
+              "            MAX ( 'bi DimDate'[jmonthT] ),",
+              "            FILTER (",
+              "                ALL ( 'bi DimDate' ),",
+              "                'bi DimDate'[jyear] = _Year",
+              "                    && 'bi DimDate'[jmonthN] = _BreakEvenMonthNo",
+              "            )",
+              "        )",
+              "    )"
+            ]
+          },
+          {
+            "name": "0088_Operating BreakEven Status",
+            "description": "وضعیت سربه‌سر",
+            "expression": [
+              "",
+              "VAR _Gap = [0086_Operating BreakEven Gap]",
+              "RETURN",
+              "    SWITCH (",
+              "        TRUE (),",
+              "        ISBLANK ( _Gap ), BLANK (),",
+              "        _Gap < 0, \"هنوز به سربه‌سر نرسیده\",",
+              "        _Gap = 0, \"سربه‌سر\",",
+              "        \"عبور از سربه‌سر\"",
+              "    )"
+            ]
+          },
+          {
+            "name": "0089_Operating Revenue Monthly",
+            "description": "درآمد ماهانه (غیرتجمعی)",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "VAR _Month =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jmonthN] )",
+              "",
+              "VAR _OperatingRevenue =",
+              "    CALCULATE (",
+              "        'rah sales'[051_total_income],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] = _Month",
+              "        )",
+              "    )",
+              "",
+              "VAR _OtherIncome =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[069_other_non_operating_income_and_expenses],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] = _Month",
+              "        )",
+              "    )",
+              "",
+              "VAR _Type =",
+              "    SELECTEDVALUE (",
+              "        'BreakEven Type'[BreakEven Type],",
+              "        \"سربه‌سر عملیاتی\"",
+              "    )",
+              "",
+              "RETURN",
+              "    SWITCH (",
+              "        _Type,",
+              "        \"سربه‌سر عملیاتی\", _OperatingRevenue,",
+              "        \"سربه‌سر کل\",       _OperatingRevenue + _OtherIncome,",
+              "        _OperatingRevenue",
+              "    )"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "0090_Operating Cost Monthly",
+            "description": "هزینه ماهانه (غیرتجمعی)",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "VAR _Month =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jmonthN] )",
+              "",
+              "VAR _OperatingCost =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[050_total_cost_price],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] = _Month",
+              "        )",
+              "    )",
+              "",
+              "VAR _AdminCost =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[062_total_admin_and_overhead_cost],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "                && 'bi DimDate'[jmonthN] = _Month",
+              "        )",
+              "    )",
+              "",
+              "VAR _Type =",
+              "    SELECTEDVALUE (",
+              "        'BreakEven Type'[BreakEven Type],",
+              "        \"سربه‌سر عملیاتی\"",
+              "    )",
+              "",
+              "RETURN",
+              "    SWITCH (",
+              "        _Type,",
+              "        \"سربه‌سر عملیاتی\", _OperatingCost,",
+              "        \"سربه‌سر کل\",       _OperatingCost + _AdminCost,",
+              "        _OperatingCost",
+              "    )"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "0091_Operating Revenue % of Year",
+            "description": "درصد از کل سال – درآمد",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "",
+              "VAR _Type =",
+              "    SELECTEDVALUE (",
+              "        'BreakEven Type'[BreakEven Type],",
+              "        \"سربه‌سر عملیاتی\"",
+              "    )",
+              "",
+              "VAR _OperatingFull =",
+              "    CALCULATE (",
+              "        'rah sales'[051_total_income],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "        )",
+              "    )",
+              "",
+              "VAR _OtherFull =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[069_other_non_operating_income_and_expenses],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "        )",
+              "    )",
+              "",
+              "VAR _FullYearRevenue =",
+              "    SWITCH (",
+              "        _Type,",
+              "        \"سربه‌سر عملیاتی\", _OperatingFull,",
+              "        \"سربه‌سر کل\",       _OperatingFull + _OtherFull,",
+              "        _OperatingFull",
+              "    )",
+              "",
+              "RETURN",
+              "    DIVIDE (",
+              "        [0084_Operating Revenue YTD],",
+              "        _FullYearRevenue,",
+              "        0",
+              "    )"
+            ],
+            "formatString": "0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "0092_Operating Cost % of Year",
+            "description": "درصد از کل سال – هزینه",
+            "expression": [
+              "",
+              "VAR _Year =",
+              "    SELECTEDVALUE ( 'bi DimDate'[jyear] )",
+              "",
+              "VAR _Type =",
+              "    SELECTEDVALUE (",
+              "        'BreakEven Type'[BreakEven Type],",
+              "        \"سربه‌سر عملیاتی\"",
+              "    )",
+              "",
+              "VAR _OperatingFull =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[050_total_cost_price],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "        )",
+              "    )",
+              "",
+              "VAR _AdminFull =",
+              "    CALCULATE (",
+              "        'rah cost_center_expense_details'[062_total_admin_and_overhead_cost],",
+              "        FILTER (",
+              "            ALL ( 'bi DimDate' ),",
+              "            'bi DimDate'[jyear] = _Year",
+              "        )",
+              "    )",
+              "",
+              "VAR _FullYearCost =",
+              "    SWITCH (",
+              "        _Type,",
+              "        \"سربه‌سر عملیاتی\", _OperatingFull,",
+              "        \"سربه‌سر کل\",       _OperatingFull + _AdminFull,",
+              "        _OperatingFull",
+              "    )",
+              "",
+              "RETURN",
+              "    DIVIDE (",
+              "        [0085_Operating Cost YTD],",
+              "        _FullYearCost,",
+              "        0",
+              "    )"
+            ],
+            "formatString": "0.0%;-0.0%;0.0%"
           }
         ]
       },
@@ -7696,6 +8053,12 @@
             "name": "FinalSumPayment",
             "dataType": "int64",
             "sourceColumn": "FinalSumPayment"
+          },
+          {
+            "name": "Sum_Cost",
+            "dataType": "double",
+            "sourceColumn": "Sum_Cost",
+            "formatString": "#,#"
           }
         ],
         "partitions": [
@@ -7861,6 +8224,11 @@
             "name": "jmonthN",
             "dataType": "int64",
             "sourceColumn": "jmonthN"
+          },
+          {
+            "name": "coef",
+            "dataType": "double",
+            "sourceColumn": "coef"
           }
         ],
         "partitions": [
@@ -7876,6 +8244,274 @@
                 "    #\"Replaced Value\" = Table.ReplaceValue(rah_cost_center_expense_details_budget,\"ي\",\"ی\",Replacer.ReplaceText,{\"Title_SL\", \"Title_GL\", \"Title_AccountGroup\", \"Title_DL_level4\", \"Title_DL_level5\", \"Title_DL_level6\", \"profit_loss\", \"doc_type\"})",
                 "in",
                 "    #\"Replaced Value\""
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "F&B recipe",
+        "columns": [
+          {
+            "name": "product_code",
+            "dataType": "string",
+            "sourceColumn": "product_code"
+          },
+          {
+            "name": "product_name",
+            "dataType": "string",
+            "sourceColumn": "product_name"
+          },
+          {
+            "name": "insert_date",
+            "dataType": "string",
+            "sourceColumn": "insert_date"
+          },
+          {
+            "name": "Part_Code",
+            "dataType": "string",
+            "sourceColumn": "Part_Code"
+          },
+          {
+            "name": "Part_Name",
+            "dataType": "string",
+            "sourceColumn": "Part_Name"
+          },
+          {
+            "name": "quantity",
+            "dataType": "double",
+            "sourceColumn": "quantity",
+            "formatString": "#,#"
+          },
+          {
+            "name": "unit",
+            "dataType": "string",
+            "sourceColumn": "unit"
+          },
+          {
+            "name": "unit_price",
+            "dataType": "double",
+            "sourceColumn": "unit_price",
+            "formatString": "#,#"
+          },
+          {
+            "name": "total_price",
+            "dataType": "double",
+            "sourceColumn": "total_price",
+            "formatString": "#,#"
+          },
+          {
+            "name": "Max(Date)",
+            "dataType": "string",
+            "sourceColumn": "Max(Date)"
+          },
+          {
+            "name": "Max(Date)_jalali",
+            "dataType": "string",
+            "sourceColumn": "Max(Date)_jalali"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Partition",
+            "dataView": "full",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = #\"SQL/192 168 26 26;OPARK_BI\",",
+                "    #\"F&B_recipe\" = Source{[Schema=\"F&B\",Item=\"recipe\"]}[Data],",
+                "    #\"Replaced Value\" = Table.ReplaceValue(#\"F&B_recipe\",\"ي\",\"ی\",Replacer.ReplaceText,{\"product_name\", \"Part_Name\", \"unit\"})",
+                "in",
+                "    #\"Replaced Value\""
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "F&B recipe_history",
+        "columns": [
+          {
+            "name": "Date",
+            "dataType": "string",
+            "sourceColumn": "Date"
+          },
+          {
+            "name": "Part_Code",
+            "dataType": "string",
+            "sourceColumn": "Part_Code"
+          },
+          {
+            "name": "unit_price",
+            "dataType": "double",
+            "sourceColumn": "unit_price"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Partition",
+            "dataView": "full",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = #\"SQL/192 168 26 26;OPARK_BI\",",
+                "    #\"F&B_recipe_history\" = Source{[Schema=\"F&B\",Item=\"recipe_history\"]}[Data],",
+                "    #\"Removed Columns\" = Table.RemoveColumns(#\"F&B_recipe_history\",{\"Part_Name\"})",
+                "in",
+                "    #\"Removed Columns\""
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "rah bank_cash_transactions",
+        "columns": [
+          {
+            "name": "VoucherItemID",
+            "dataType": "string",
+            "sourceColumn": "VoucherItemID"
+          },
+          {
+            "name": "Debit",
+            "dataType": "double",
+            "sourceColumn": "Debit",
+            "formatString": "#,#"
+          },
+          {
+            "name": "Credit",
+            "dataType": "double",
+            "sourceColumn": "Credit",
+            "formatString": "#,#"
+          },
+          {
+            "name": "Description",
+            "dataType": "string",
+            "sourceColumn": "Description"
+          },
+          {
+            "name": "FollowUpNumber",
+            "dataType": "string",
+            "sourceColumn": "FollowUpNumber"
+          },
+          {
+            "name": "Number",
+            "dataType": "string",
+            "sourceColumn": "Number"
+          },
+          {
+            "name": "Date_miladi",
+            "dataType": "string",
+            "sourceColumn": "Date_miladi"
+          },
+          {
+            "name": "Code_GL",
+            "dataType": "string",
+            "sourceColumn": "Code_GL"
+          },
+          {
+            "name": "Title_GL",
+            "dataType": "string",
+            "sourceColumn": "Title_GL"
+          },
+          {
+            "name": "Code_SL",
+            "dataType": "string",
+            "sourceColumn": "Code_SL"
+          },
+          {
+            "name": "Title_SL",
+            "dataType": "string",
+            "sourceColumn": "Title_SL"
+          },
+          {
+            "name": "Code_DL_level4",
+            "dataType": "string",
+            "sourceColumn": "Code_DL_level4"
+          },
+          {
+            "name": "Title_DL_level4",
+            "dataType": "string",
+            "sourceColumn": "Title_DL_level4"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Partition",
+            "dataView": "full",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = #\"SQL/192 168 26 26;OPARK_BI\",",
+                "    rah_bank_cash_transactions = Source{[Schema=\"rah\",Item=\"bank_cash_transactions\"]}[Data],",
+                "    #\"Replaced Value\" = Table.ReplaceValue(rah_bank_cash_transactions,\"ي\",\"ی\",Replacer.ReplaceText,{\"Description\", \"Title_GL\"})",
+                "in",
+                "    #\"Replaced Value\""
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "080_sum_credit",
+            "description": "منابع",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah bank_cash_transactions'[Credit]),",
+              "    'rah bank_cash_transactions'[FollowUpNumber] = \"1111\"",
+              ")"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "081_sum_debit",
+            "description": "مصارف",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah bank_cash_transactions'[Debit]),",
+              "    'rah bank_cash_transactions'[FollowUpNumber] = \"2111\"",
+              ")"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "082_ending_balance",
+            "description": "موجودی پایان دوره",
+            "expression": " CALCULATE('rah bank_cash_transactions'[080_sum_credit] - 'rah bank_cash_transactions'[081_sum_debit])",
+            "formatString": "#,#"
+          }
+        ]
+      },
+      {
+        "name": "BreakEven Type",
+        "columns": [
+          {
+            "type": "calculatedTableColumn",
+            "name": "BreakEven Type",
+            "dataType": "string",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[BreakEven Type]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "CalculatedTable 1",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "DATATABLE (",
+                "    \"BreakEven Type\", STRING,",
+                "    {",
+                "        { \"سربه‌سر عملیاتی\" },",
+                "        { \"سربه‌سر کل\" }",
+                "    }",
+                ")"
               ]
             }
           }
@@ -8264,6 +8900,29 @@
         "fromColumn": "EmployeeID",
         "toTable": "rah HR_Employee",
         "toColumn": "EmployeeID"
+      },
+      {
+        "name": "be27efe7-39fc-4de8-9ec1-bddeea7e656e",
+        "fromTable": "F&B recipe_history",
+        "fromColumn": "Date",
+        "toTable": "bi DimDate",
+        "toColumn": "Miladi - text"
+      },
+      {
+        "name": "40ca78cc-fc92-4cde-a74c-636c848bb655",
+        "toCardinality": "many",
+        "fromTable": "F&B recipe",
+        "fromColumn": "Part_Code",
+        "toTable": "F&B recipe_history",
+        "toColumn": "Part_Code",
+        "crossFilteringBehavior": "bothDirections"
+      },
+      {
+        "name": "2a2c2d82-c8ad-4e49-82e3-a47fdf7d72ca",
+        "fromTable": "rah bank_cash_transactions",
+        "fromColumn": "Date_miladi",
+        "toTable": "bi DimDate",
+        "toColumn": "Miladi - text"
       }
     ],
     "roles": [
