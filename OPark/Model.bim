@@ -6916,6 +6916,16 @@
             "name": "permission_id",
             "dataType": "string",
             "sourceColumn": "permission_id"
+          },
+          {
+            "name": "Title_DL_level5_type",
+            "dataType": "string",
+            "sourceColumn": "Title_DL_level5_type"
+          },
+          {
+            "name": "variable_cost",
+            "dataType": "string",
+            "sourceColumn": "variable_cost"
           }
         ],
         "partitions": [
@@ -6930,9 +6940,11 @@
                 "    rah_cost_center_expense_details = Source{[Schema=\"rah\",Item=\"cost_center_expense_details\"]}[Data],",
                 "    #\"Replaced Value\" = Table.ReplaceValue(rah_cost_center_expense_details,\"ي\",\"ی\",Replacer.ReplaceValue,{\"Date\", \"Title_SL\", \"Title_GL\", \"Title_AccountGroup\", \"Title_DL_level4\", \"Title_DL_level5\", \"Title_DL_level6\"}),",
                 "    #\"Changed Type\" = Table.TransformColumnTypes(#\"Replaced Value\",{{\"Date\", type date}}),",
-                "    #\"Replaced Value1\" = Table.ReplaceValue(#\"Changed Type\",null,0,Replacer.ReplaceValue,{\"id\"})",
+                "    #\"Replaced Value1\" = Table.ReplaceValue(#\"Changed Type\",null,0,Replacer.ReplaceValue,{\"id\"}),",
+                "    #\"Replaced Value2\" = Table.ReplaceValue(#\"Replaced Value1\",\"1\",\"هزینه متغییر\",Replacer.ReplaceText,{\"variable_cost\"}),",
+                "    #\"Replaced Value3\" = Table.ReplaceValue(#\"Replaced Value2\",\"0\",\"هزینه ثابت\",Replacer.ReplaceText,{\"variable_cost\"})",
                 "in",
-                "    #\"Replaced Value1\""
+                "    #\"Replaced Value3\""
               ]
             }
           }
@@ -7305,6 +7317,104 @@
               ")"
             ],
             "formatString": "#,#"
+          },
+          {
+            "name": "080_total_operational",
+            "description": "جمع عملیاتی",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[Title_DL_level5_type] = \"عملياتي\"",
+              ")"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "081_total_head_office",
+            "description": "جمع ستادی",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[Title_DL_level5_type] = \"ستادي\"",
+              ")"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "082_total_shared",
+            "description": "جمع مشترک",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[Title_DL_level5_type] = \"مشترک\"",
+              ")"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "084_Expense_Matrix_Value",
+            "expression": [
+              "",
+              "VAR AxisType =",
+              "    SELECTEDVALUE(",
+              "        'Expense_Matrix_Columns'[ColumnType]",
+              "    )",
+              "VAR AxisLabel =",
+              "    SELECTEDVALUE(",
+              "        'Expense_Matrix_Columns'[ColumnLabel]",
+              "    )",
+              "VAR AxisMonth =",
+              "    SELECTEDVALUE(",
+              "        'Expense_Matrix_Columns'[MonthKey]",
+              "    )",
+              "VAR SelectedMonths =",
+              "    VALUES(",
+              "        'bi DimDate_YearMonth'[ApplyYearMonth]",
+              "    )",
+              "VAR IsMonthSelected =",
+              "    CONTAINS(",
+              "        SelectedMonths,",
+              "        'bi DimDate_YearMonth'[ApplyYearMonth],",
+              "        AxisMonth",
+              "    )",
+              "RETURN",
+              "    SWITCH(",
+              "        TRUE(),",
+              "",
+              "        AxisType = \"Month\" && IsMonthSelected,",
+              "            CALCULATE(",
+              "                SUM(",
+              "                    'rah cost_center_expense_details'[change_amount]",
+              "                ),",
+              "                TREATAS(",
+              "                    { AxisMonth },",
+              "                    'bi DimDate_YearMonth'[ApplyYearMonth]",
+              "                )",
+              "            ),",
+              "",
+              "        AxisType = \"Category\",",
+              "            CALCULATE(",
+              "                SUM(",
+              "                    'rah cost_center_expense_details'[change_amount]",
+              "                ),",
+              "                KEEPFILTERS(",
+              "                    'rah cost_center_expense_details'[Title_DL_level5_type]",
+              "                        = AxisLabel",
+              "                )",
+              "            ),",
+              "           AxisType = \"CostBehavior\",",
+              "            CALCULATE(",
+              "                SUM('rah cost_center_expense_details'[change_amount]),",
+              "                KEEPFILTERS(",
+              "                    'rah cost_center_expense_details'[variable_cost] = AxisLabel",
+              "                )",
+              "            ),",
+              "        BLANK()",
+              "    )"
+            ]
           }
         ]
       },
@@ -8512,6 +8622,81 @@
                 "        { \"سربه‌سر کل\" }",
                 "    }",
                 ")"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Expense_Matrix_Columns",
+        "columns": [
+          {
+            "type": "calculatedTableColumn",
+            "name": "ColumnLabel",
+            "dataType": "string",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[ColumnLabel]",
+            "sortByColumn": "SortOrder"
+          },
+          {
+            "type": "calculatedTableColumn",
+            "name": "ColumnType",
+            "dataType": "string",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[ColumnType]"
+          },
+          {
+            "type": "calculatedTableColumn",
+            "name": "MonthKey",
+            "dataType": "string",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[MonthKey]"
+          },
+          {
+            "type": "calculatedTableColumn",
+            "name": "SortOrder",
+            "dataType": "int64",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[SortOrder]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "CalculatedTable 1",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "",
+                "VAR MonthColumns =",
+                "    SELECTCOLUMNS(",
+                "        SUMMARIZE(",
+                "            'bi DimDate_YearMonth',",
+                "            'bi DimDate_YearMonth'[ApplyYearMonth],",
+                "            'bi DimDate_YearMonth'[jmonthT],",
+                "            'bi DimDate_YearMonth'[jmonthN]",
+                "        ),",
+                "        \"ColumnLabel\", 'bi DimDate_YearMonth'[jmonthT],",
+                "        \"ColumnType\", \"Month\",",
+                "        \"MonthKey\", 'bi DimDate_YearMonth'[ApplyYearMonth],",
+                "        \"SortOrder\", 'bi DimDate_YearMonth'[jmonthN]",
+                "    )",
+                "VAR TotalColumns =",
+                "    UNION(",
+                "        ROW(\"ColumnLabel\", \"عملياتي\", \"ColumnType\", \"Category\", \"MonthKey\", BLANK(), \"SortOrder\", 900001),",
+                "        ROW(\"ColumnLabel\", \"ستادي\",   \"ColumnType\", \"Category\", \"MonthKey\", BLANK(), \"SortOrder\", 900002),",
+                "        ROW(\"ColumnLabel\", \"مشترک\",   \"ColumnType\", \"Category\", \"MonthKey\", BLANK(), \"SortOrder\", 900003)",
+                "    )",
+                "VAR CostBehaviorColumns =",
+                "    UNION(",
+                "        ROW(\"ColumnLabel\", \"هزینه ثابت\",   \"ColumnType\", \"CostBehavior\", \"MonthKey\", BLANK(), \"SortOrder\", 900004),",
+                "        ROW(\"ColumnLabel\", \"هزینه متغییر\", \"ColumnType\", \"CostBehavior\", \"MonthKey\", BLANK(), \"SortOrder\", 900005)",
+                "    )",
+                "RETURN",
+                "    UNION(MonthColumns, TotalColumns, CostBehaviorColumns)"
               ]
             }
           }
