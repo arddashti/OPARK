@@ -7415,6 +7415,430 @@
               "        BLANK()",
               "    )"
             ]
+          },
+          {
+            "name": "090_total_expense",
+            "description": "جمع کل هزینه",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[doc_type] = \"هزينه\"",
+              ")",
+              "",
+              "// 2-1) جمع کل هزینه — مبنای اعتبارسنجی (قطعی با Q7): 2,682,253,247,100 برای",
+              "",
+              "//      6 ماه اول 1405. اکسل 2,662,169,123,900 نشان می‌داد؛ اختلاف +20,084,123,200",
+              "",
+              "//      (0.75%) تفاوت محدوده اکسل است و داده پایگاه ملاک رسمی است.",
+              ""
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "091_variable_cost",
+            "description": "هزینه متغیر",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[doc_type] = \"هزينه\",",
+              "    'rah cost_center_expense_details'[variable_cost] = \"هزینه متغییر\"",
+              ")",
+              "// 2-2) ⭐ هزینه متغیر — نسخه ۲: فقط با پرچم پایگاه داده",
+              "",
+              "//      در مدل، variable_cost پس از M code این دو مقدار متن را دارد:",
+              "",
+              "//        \"هزینه متغییر\"  (معادل 1)",
+              "",
+              "//        \"هزینه ثابت\"    (معادل 0)",
+              "",
+              "//      متن را دقیقاً همین کپی کنید (با «ی» فارسی و املای «متغییر»).",
+              "",
+              "//      هدف اعتبارسنجی (Q7): 1,381,830,477,489 — ",
+              ""
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "092_fixed_cost",
+            "description": "هزینه ثابت",
+            "expression": [
+              "",
+              "[090_total_expense] - [091_variable_cost]",
+              "",
+              "// 2-3) هزینه ثابت = کل منهای متغیر",
+              "",
+              "//      مزیت: هر ردیفی با پرچم NULL/ناشناخته به‌طور محتاطانه ثابت شمرده می‌شود",
+              "",
+              "//      و جمع متغیر+ثابت همیشه برابر کل است (دوبارشماری اکسل حذف شد).",
+              "",
+              "//      هدف اعتبارسنجی (Q7): 1,300,422,769,611 — سهم 48.48% از کل هزینه",
+              "",
+              "//      برای مقایسه: اکسل (با نقص): 509,105,398,412 — نسخه ۱ اصلاحی: 454,277,228,033"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "092a_unclassified_flag_amount",
+            "description": "کنترل کیفیت داده: ردیف‌های با پرچم غیر استاندارد",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[doc_type] = \"هزينه\",",
+              "    NOT (",
+              "        'rah cost_center_expense_details'[variable_cost] IN { \"هزینه متغییر\", \"هزینه ثابت\" }",
+              "    )",
+              ")",
+              "",
+              "",
+              "// 2-4) ⭐ کنترل کیفیت داده: ردیف‌های با پرچم غیر استاندارد (باید همیشه 0 باشد)",
+              "",
+              "//      اگر بزرگ‌تر از صفر شد، یعنی در پایگاه مقدار غیر از 0/1 ثبت شده است.",
+              "",
+              "//      وضعیت فعلی (Q3): فقط 84 ردیف NULL "
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "092b_fixed_cost_flagbased",
+            "description": "ثابتِ صرفاً بر پایه پرچم",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah cost_center_expense_details'[change_amount]),",
+              "    'rah cost_center_expense_details'[doc_type] = \"هزينه\",",
+              "    'rah cost_center_expense_details'[variable_cost] = \"هزینه ثابت\"",
+              ")",
+              "",
+              "",
+              "",
+              "// 2-5) ثابتِ صرفاً بر پایه پرچم (فقط برای تسویه حساب با 092؛ در گزارش استفاده نشود)",
+              "",
+              "//      کنترل: 092 باید مساوی 092b + 092a باشد."
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "093_expense_matrix_value_v2",
+            "description": "متریک ماتریس پویا V2 — جایگزین بهبودیافته 084_Expense_Matrix_Value",
+            "expression": [
+              "",
+              "VAR AxisType  = SELECTEDVALUE('Expense_Matrix_Columns'[ColumnType])",
+              "VAR AxisLabel = SELECTEDVALUE('Expense_Matrix_Columns'[ColumnLabel])",
+              "VAR AxisMonth = SELECTEDVALUE('Expense_Matrix_Columns'[MonthKey])",
+              "VAR _Year =",
+              "    IF ( NOT ISBLANK ( AxisMonth ), LEFT ( AxisMonth, 4 ) )",
+              "VAR _MonthN =",
+              "    IF ( NOT ISBLANK ( AxisMonth ), VALUE ( RIGHT ( AxisMonth, 2 ) ) )",
+              "RETURN",
+              "SWITCH(",
+              "    TRUE(),",
+              "",
+              "    AxisType = \"Month\" && NOT ISBLANK ( AxisMonth ),",
+              "        CALCULATE(",
+              "            [090_total_expense],",
+              "            FILTER(",
+              "                ALL('bi DimDate'),",
+              "                'bi DimDate'[jyear]    = _Year",
+              "                    && 'bi DimDate'[jmonthN] = _MonthN",
+              "            )",
+              "        ),",
+              "",
+              "    AxisType = \"Category\",",
+              "        CALCULATE(",
+              "            [090_total_expense],",
+              "            KEEPFILTERS('rah cost_center_expense_details'[Title_DL_level5_type] = AxisLabel)",
+              "        ),",
+              "",
+              "    AxisType = \"CostBehavior\",",
+              "        IF(",
+              "            AxisLabel = \"هزینه متغییر\",",
+              "            [091_variable_cost],",
+              "            [092_fixed_cost]",
+              "        ),",
+              "",
+              "    BLANK()",
+              ")",
+              "",
+              "",
+              "// 2-6) ⭐ متریک ماتریس پویا V2 — جایگزین بهبودیافته 084_Expense_Matrix_Value",
+              "",
+              "//      ستون‌های: ماه / عملياتي-ستادي-مشترک / هزینه ثابت-هزینه متغییر",
+              "",
+              "//      تغییر مهم شاخه Month نسبت به 084 موجود:",
+              "",
+              "//        فیلتر ماه مستقیماً روی bi DimDate با jyear/jmonthN اعمال می‌شود (الگوی",
+              "",
+              "",
+              "//        متریک‌های 0084-0092). به این ترتیب نتیجه به وضعیت تطبیق مقادیر رابطه",
+              "",
+              "//        bi DimDate[ApplyYearMonth] (میلادی YYYMM) با bi DimDate_YearMonth",
+              "",
+              "//        (شمسی YYYMM) وابسته نیست. MonthKey در Expense_Matrix_Columns از نوع",
+              "",
+              "",
+              "//        شمسی 140501 است.",
+              "",
+              "//      (قطعی Q10: ApplyYearMonth فقط در جدول ماه‌هاست و bi DimDate این ستون را",
+              "",
+              "//       ندارد؛ کوئری اول Q10 به همین دلیل خطا داد — همین الگوی jyear/jmonthN می‌ماند.)"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "120_has_breakeven_access",
+            "description": "دسترسی به صفحه گزارش",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    COUNTROWS('in permission'),",
+              "    'in permission'[permission] = \"BreakEven\",",
+              "    'in permission'[username] = USERPRINCIPALNAME()",
+              ") > 0",
+              "",
+              "// 2-7) دسترسی به صفحه گزارش (الگوی in.permission مثل نقش‌های موجود مدل)"
+            ]
+          },
+          {
+            "name": "095_sales_tickets",
+            "description": "فروش بلیت",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah sales'[NetPrice]),",
+              "    KEEPFILTERS(Sales_Group_Map[SalesGroup] = \"بلیت\")",
+              ")",
+              "",
+              "// 3-1) فروش بلیت — هدف اعتبارسنجی (Q8): 3,591,290,981,000",
+              "",
+              "//      (اکسل: 3,592,405,937,000 — اختلاف 1,114,956,000 یعنی 0.031%؛ مبنا پایگاه)"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "096_sales_restaurants",
+            "description": "فروش رستوران‌ها و خدمات",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah sales'[NetPrice]),",
+              "    KEEPFILTERS(Sales_Group_Map[SalesGroup] = \"رستوران و خدمات\")",
+              ")",
+              "// 3-2) فروش رستوران‌ها و خدمات — هدف اعتبارسنجی (Q8): 1,888,965,074,960",
+              "",
+              "//      (تطبیق دقیق با اکسل — رستوران و نوشیدنی + درآمد مشارکت)"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "097_sales_parking",
+            "description": "درآمد پارکینگ",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah sales'[NetPrice]),",
+              "    KEEPFILTERS(Sales_Group_Map[SalesGroup] = \"پارکینگ\")",
+              ")",
+              "",
+              "",
+              "",
+              "// 3-3) درآمد پارکینگ — هدف اعتبارسنجی (Q8): 26,663,102,049 (تطبیق دقیق با اکسل)"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "098_sales_total",
+            "description": "فروش کل (بلیت + رستوران‌ها + پارکینگ)",
+            "expression": [
+              "",
+              "[095_sales_tickets] + [096_sales_restaurants] + [097_sales_parking]",
+              "",
+              "",
+              "// 3-4) فروش کل (بلیت + رستوران‌ها + پارکینگ) — هدف اعتبارسنجی (Q8): 5,506,919,158,009",
+              "",
+              "//      (اکسل: 5,508,034,114,009؛ اجاره/ضایعات/سود سپرده عمداً خارج است — 098a)"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "098a_other_income",
+            "description": "سایر درآمدها (اجاره + ضایعات + سود سپرده)",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah sales'[NetPrice]),",
+              "    KEEPFILTERS(Sales_Group_Map[SalesGroup] = \"سایر درآمدها\")",
+              ")",
+              "",
+              "// 3-4-الف) سایر درآمدها (اجاره + ضایعات + سود سپرده) — خارج از محاسبه BEP",
+              "",
+              "//      هدف اعتبارسنجی (Q8): 34,405,139,247 — فقط برای شفافیت و کنترل مرز"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "099_guest_count",
+            "description": "تعداد میهمان (جمع Quantity گروه بلیت) — هدف اعتبارسنجی (Q8): 345,769",
+            "expression": [
+              "",
+              "CALCULATE(",
+              "    SUM('rah sales'[Quantity]),",
+              "    KEEPFILTERS(Sales_Group_Map[SalesGroup] = \"بلیت\")",
+              ")",
+              "",
+              "",
+              "// 3-5) تعداد میهمان (جمع Quantity گروه بلیت) — هدف اعتبارسنجی (Q8): 345,769",
+              "",
+              "//      (اکسل: 345,870 — اختلاف 101؛ مبنا پایگاه است)",
+              "",
+              "//      اگر جمع Quantity ردیف‌های بلیت این عدد را نداد، از متریک",
+              "",
+              "//      013_SumTicketContributionAmount یا 005_The_number_of_guests_in_the_park",
+              "",
+              "//      (روی report Reception_Log) به‌عنوان منبع تعداد میهمان استفاده کنید."
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "100_avg_price_per_guest",
+            "description": "میانگین درآمد هر میهمان",
+            "expression": [
+              "",
+              "DIVIDE([098_sales_total], [099_guest_count])"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "101_var_cost_per_guest",
+            "description": "هزینه متغیر هر میهمان",
+            "expression": [
+              "",
+              "DIVIDE([091_variable_cost], [099_guest_count])"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "102_contribution_per_guest",
+            "description": "حاشیه فروش هر میهمان",
+            "expression": [
+              "",
+              "[100_avg_price_per_guest] - [101_var_cost_per_guest]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "103_contribution_total",
+            "description": "حاشیه فروش کل",
+            "expression": [
+              "",
+              "[098_sales_total] - [091_variable_cost]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "104_cm_ratio",
+            "description": "درصد نرخ حاشیه فروش",
+            "expression": [
+              "",
+              "DIVIDE([103_contribution_total], [098_sales_total])"
+            ],
+            "formatString": "0.00%;-0.00%;0.00%"
+          },
+          {
+            "name": "105_be_guests",
+            "description": "نقطه سربه‌سر (تعداد میهمان)",
+            "expression": [
+              "",
+              "DIVIDE([092_fixed_cost], [102_contribution_per_guest])"
+            ]
+          },
+          {
+            "name": "106_be_sales",
+            "description": "نقطه سربه‌سر (مبلغ فروش)",
+            "expression": [
+              "",
+              "DIVIDE([092_fixed_cost], [104_cm_ratio])"
+            ],
+            "formatString": "#و#"
+          },
+          {
+            "name": "107_margin_of_safety_pct",
+            "description": "حاشیه ایمنی%",
+            "expression": [
+              "",
+              "DIVIDE([098_sales_total] - [106_be_sales], [098_sales_total])"
+            ],
+            "formatString": "0.00%;-0.00%;0.00%"
+          },
+          {
+            "name": "108_be_status",
+            "description": "وضعیت نسبت به نقطه سربه‌سر",
+            "expression": [
+              "",
+              "SWITCH(",
+              "    TRUE(),",
+              "    ISBLANK([098_sales_total]), BLANK(),",
+              "    [098_sales_total] < [106_be_sales], \"زیر نقطه سربه‌سر\",",
+              "    ABS([098_sales_total] - [106_be_sales]) < 1, \"سربه‌سر\",",
+              "    \"بالاتر از نقطه سربه‌سر\"",
+              ")"
+            ]
+          },
+          {
+            "name": "110_sim_sales",
+            "description": "فروش شبیه‌سازی‌شده",
+            "expression": [
+              "",
+              "SUM(BreakEven_Guests[Guests]) * [100_avg_price_per_guest]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "111_sim_variable_cost",
+            "description": "هزینه متغیر شبیه‌سازی‌شده",
+            "expression": [
+              "",
+              "SUM(BreakEven_Guests[Guests]) * [101_var_cost_per_guest]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "112_sim_contribution",
+            "description": "حاشیه فروش شبیه‌سازی‌شده",
+            "expression": [
+              "",
+              "[110_sim_sales] - [111_sim_variable_cost]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "113_sim_fixed_cost",
+            "description": "هزینه ثابت (ثابت است — مستقل از تعداد میهمان)",
+            "expression": [
+              "",
+              "[092_fixed_cost]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "114_sim_total_cost",
+            "description": "هزینه کل شبیه‌سازی‌شده",
+            "expression": [
+              "",
+              "[111_sim_variable_cost] + [113_sim_fixed_cost]"
+            ],
+            "formatString": "#,#"
+          },
+          {
+            "name": "115_sim_net_income",
+            "description": "خالص درآمد شبیه‌سازی‌شده (مثبت = سود، منفی = زیان",
+            "expression": [
+              "",
+              "[110_sim_sales] - [114_sim_total_cost]"
+            ],
+            "formatString": "#,#"
           }
         ]
       },
@@ -8701,6 +9125,117 @@
             }
           }
         ]
+      },
+      {
+        "name": "BreakEven_Guests",
+        "description": "جدول شبیه‌سازی تعداد میهمان",
+        "columns": [
+          {
+            "type": "calculatedTableColumn",
+            "name": "Guests",
+            "dataType": "int64",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Guests]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "CalculatedTable 1",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "SELECTCOLUMNS(GENERATESERIES(0, 350000, 10000), \"Guests\", [Value])",
+                "// --- 1-1) جدول شبیه‌سازی تعداد میهمان (بدون هیچ رابطه‌ای با سایر جداول)",
+                "",
+                "//     بازه و گام مطابق شیت «نمودار نقطه سر به سر»: 0 تا 350,000 با گام 10,000"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Sales_Group_Map",
+        "description": " نگاشت گروه‌های فروش — با خروجی Q8 اعتبارسنجی شد (بدون نیاز به تغییر)",
+        "columns": [
+          {
+            "type": "calculatedTableColumn",
+            "name": "SalesArea_name",
+            "dataType": "string",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[SalesArea_name]"
+          },
+          {
+            "type": "calculatedTableColumn",
+            "name": "SalesGroup",
+            "dataType": "string",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[SalesGroup]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "CalculatedTable 1",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "DATATABLE(",
+                "    \"SalesArea_name\", STRING,",
+                "    \"SalesGroup\", STRING,",
+                "    {",
+                "        {\"فروش بلیط اینترنتی\",                      \"بلیت\"},",
+                "        {\"فروش بلیط سازمانی(مصرف کننده نهایی)\",     \"بلیت\"},",
+                "        {\"فروش بلیط سازمانی(نوع یک)\",               \"بلیت\"},",
+                "        {\"فروش بلیط گروهی (مصرف کننده نهایی گروهی)\",\"بلیت\"},",
+                "        {\"فروش بلیط گروهی (نوع یک)\",                \"بلیت\"},",
+                "        {\"فروش بلیط گیشه آزاد (مصرف کننده نهایی)\",  \"بلیت\"},",
+                "        {\"فروش نسیه\",                               \"بلیت\"},",
+                "        {\"خدمات پارکینگ\",                           \"پارکینگ\"},",
+                "        {\"درآمد خدمات  اسپا  Spa\",                  \"رستوران و خدمات\"},",
+                "        {\"درآمد خدمات سوینگ - swing\",               \"رستوران و خدمات\"},",
+                "        {\"درآمد خدمات فیش  اسپا  Fish\",             \"رستوران و خدمات\"},",
+                "        {\"رستوران  رومانا\",                          \"رستوران و خدمات\"},",
+                "        {\"فروش  آپاستیل\",                            \"رستوران و خدمات\"},",
+                "        {\"فروش اسموکینک روم (داخل پارک)\",           \"رستوران و خدمات\"},",
+                "        {\"فروش اوشاپ Oshop ( داخل لابی)\",           \"رستوران و خدمات\"},",
+                "        {\"فروش اولانژ\",                             \"رستوران و خدمات\"},",
+                "        {\"فروش جویس بار (داخل پارک)\",               \"رستوران و خدمات\"},",
+                "        {\"فروش خوشمزه  (داخل پارک)\",                \"رستوران و خدمات\"},",
+                "        {\"فروش عکس\",                                \"رستوران و خدمات\"},",
+                "        {\"فروش فست فود (داخل پارک)\",                \"رستوران و خدمات\"},",
+                "        {\"فروش کافی شاپ (داخل پارک)\",               \"رستوران و خدمات\"},",
+                "        {\"فروش مایو (لابی )\",                        \"رستوران و خدمات\"},",
+                "        {\"فروش مرکز بستنی ( داخل پارک)\",            \"رستوران و خدمات\"},",
+                "        {\"فروش وندینگ (لابی)\",                      \"رستوران و خدمات\"},",
+                "        {\"درآمد اجاره\",                             \"سایر درآمدها\"},",
+                "        {\"فروش ضایعات\",                             \"سایر درآمدها\"},",
+                "        {\"سود سپرده\",                               \"سایر درآمدها\"}",
+                "    }",
+                ")",
+                "",
+                "// --- 1-2) نگاشت گروه‌های فروش — با خروجی Q8 اعتبارسنجی شد (بدون نیاز به تغییر)",
+                "",
+                "//     بررسی کدپوینت خروجی Q8: هیچ «ك» عربی در نام ناحیه‌ها نیست و پس از",
+                "",
+                "//     نرمال‌سازی M (تبدیل ي→ی در SalesArea_name) هر 24 ناحیه عملیاتی با همین",
+                "",
+                "//     مقادیر منطبق است.",
+                "",
+                "//     سه ناحیه «درآمد اجاره»، «فروش ضایعات» و «سود سپرده» عمداً به گروه",
+                "",
+                "//     «سایر درآمدها» می‌روند و در فروش کل (098) شمرده نمی‌شوند — مطابق مرز",
+                "",
+                "//     اکسل؛ متریک 098a این سه را برای شفافیت جدا نشان می‌دهد.",
+                "",
+                "//     رابطه لازم: Sales_Group_Map[SalesArea_name] -> rah sales[SalesArea_name]",
+                "",
+                "//     (یک به چند، یک‌طرفه). اگر مقداری در نگاشت نبود در متریک 098 نمی‌آید."
+              ]
+            }
+          }
+        ]
       }
     ],
     "relationships": [
@@ -9108,6 +9643,13 @@
         "fromColumn": "Date_miladi",
         "toTable": "bi DimDate",
         "toColumn": "Miladi - text"
+      },
+      {
+        "name": "a634e902-2a0b-42fa-a736-999cbc16305a",
+        "fromTable": "rah sales",
+        "fromColumn": "SalesArea_name",
+        "toTable": "Sales_Group_Map",
+        "toColumn": "SalesArea_name"
       }
     ],
     "roles": [
